@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Text Detector</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AI Detector">
+<meta name="theme-color" content="#00463c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600&family=Noto+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool: clinical, exact, honest about uncertainty
+   IDEA a lab assay: sample goes in, a calibrated gauge and a marked-up specimen come out
+   PICTURE the live gauge plus the pasted text, each sentence shaded by how machine-like it reads
+   COLOUR deep green #00463c first band, white, lime-white #e6f5c8 for human, coral #ff6f59 for AI
+   TYPE Inter Tight 700 + Inter
+   LAYOUT laptop: input left, gauge + signal rows right; phone: title, gauge, input, signals */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1614);--ink:light-dark(#0f1a18,#e9f1ee);--mute:light-dark(#55645f,#9fb2ab);--line:light-dark(#d7e0dc,#25332f);--panel:light-dark(#f4f7f5,#13201d);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--hum:light-dark(#2f8f5b,#7ed3a0);--ai:light-dark(#d94a33,#ff8a76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--green);color:#fff}
+.top h1{font-size:clamp(32px,4.4vw,46px)}
+.top p{margin:10px 0 0;color:var(--lime);max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+.card{background:#fff;color:#0f1a18;border-radius:10px;padding:18px}
+:root[data-theme=dark] .card{background:#0f1c19;color:#e9f1ee}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .card{background:#0f1c19;color:#e9f1ee}}
+label{font-weight:600;font-size:14px;display:block;margin-bottom:8px}
+textarea{width:100%;min-height:300px;resize:vertical;font:16px/1.6 Inter,"Noto Sans Arabic",sans-serif;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea:focus,button:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{filter:brightness(.96)}
+button.pri{background:var(--green);color:#fff;border-color:var(--green)}
+:root[data-theme=dark] button.pri{background:var(--lime);color:#00463c}
+.count{font-size:14px;color:var(--mute);margin-left:auto;white-space:nowrap}
+.gauge{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
+.dial{width:150px;height:150px}
+.big{font:700 clamp(44px,6vw,60px)/1 "Inter Tight",sans-serif;letter-spacing:-.03em}
+.verdict{font:700 20px/1.2 "Inter Tight",sans-serif;margin-top:6px}
+.sub{font-size:14px;color:var(--mute);margin-top:4px}
+.sig{margin-top:18px;border-top:1px solid var(--line)}
+.s{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.s b{font-weight:600;display:block}
+.s small{color:var(--mute);font-size:13px;display:block}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+.s em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.spec{font-size:17px;line-height:1.75;max-width:80ch}
+.spec span{border-radius:3px;padding:1px 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.spec span[title]{cursor:help}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin:10px 0 18px}
+.key i{display:inline-block;width:28px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel h2{font-size:22px;margin-bottom:8px}
+.panel p,.panel li{font-size:15px}
+.panel ul{padding-left:18px;margin:8px 0 0}
+#ai-out{margin-top:12px;font-size:15px}
+#ai-out .big{font-size:36px}
+.note{font-size:13px;color:var(--mute)}
+.card p.note{color:var(--mute);margin-top:10px}
+.warn{color:var(--ai);font-weight:600}
+.card{position:relative}
+.lrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.lrow label{margin:0}
+select{font:500 15px Inter,"Noto Sans Arabic",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.drop{position:absolute;inset:0;border:3px dashed var(--coral);border-radius:10px;background:color-mix(in srgb,var(--bg) 88%,transparent);display:none;place-items:center;font:700 20px "Inter Tight",sans-serif;z-index:2}
+.card.over .drop{display:grid}
+.status{font-size:14px;margin-top:10px;min-height:1.4em;color:var(--mute)}
+.status.err{color:var(--ai)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.copy{margin-top:14px;width:100%}
+.photo{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:start;margin:12px 0}
+.photo img{width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+.photo b{display:block;overflow-wrap:anywhere}
+.find{list-style:none;padding:0;margin:10px 0 0}
+.find li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;padding:5px 0;font-size:14px}
+.find li::before{content:"";width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--mute)}
+.find li.ai::before{background:var(--ai)}
+.find li.hu::before{background:var(--hum)}
+#ph-out{margin-top:12px;font-size:15px}
+#ph-out .big{font-size:36px}
+.hband{background:var(--panel);border-bottom:1px solid var(--line)}
+.hhead{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:end}
+.hhead>div:first-child{max-width:70ch}
+.cmp{display:flex;gap:14px;align-items:baseline;font-size:15px;color:var(--mute);white-space:nowrap}
+.cmp b{font:700 34px/1 "Inter Tight",sans-serif;color:var(--ink);margin-left:4px}
+.cmp .arr{font-size:24px}
+.hgrid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+.hctl{display:grid;gap:8px}
+.hctl label{margin:8px 0 0}
+.hctl select,.hctl button{width:100%}
+#h-out{min-height:240px;background:var(--bg)}
+@media(max-width:760px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.grid,.two{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+@media(max-width:420px){.gauge{grid-template-columns:minmax(0,1fr);justify-items:start}.dial{width:120px;height:120px}}
+@media(prefers-reduced-motion:no-preference){#arc{transition:stroke-dashoffset .6s ease,stroke .6s}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+<h1>AI text detector</h1>
+<p>Paste English, Arabic or German text, upload a document or add a photo to see how machine-made it looks. Free, instant and private: the analysis runs in your browser and nothing is sent anywhere unless you ask Claude for a second opinion.</p>
+<div class="grid">
+<div class="card" id="inbox">
+<div class="drop">Drop a file or photo</div>
+<div class="lrow"><label for="txt">Text to check</label><select id="lang" aria-label="Language"><option value="auto" id="lang-auto">Auto-detect</option><option value="en">English</option><option value="ar">العربية (Arabic)</option><option value="de">Deutsch (German)</option></select></div>
+<textarea id="txt" dir="auto" spellcheck="false" placeholder="Paste text here, or drop a document or photo onto this box"></textarea>
+<div class="row">
+<button class="pri" id="go">Analyze</button>
+<button id="up">Upload file</button>
+<button id="pic">Add photo</button>
+<button id="clr">Clear</button>
+<button id="hz">Humanize</button>
+<button id="ex">Try a human example</button>
+<span class="count" id="cnt"></span>
+</div>
+<input type="file" id="f-doc" class="vh" tabindex="-1" accept=".txt,.md,.markdown,.csv,.html,.htm,.rtf,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+<input type="file" id="f-img" class="vh" tabindex="-1" accept="image/*">
+<div class="status" id="st" role="status"></div>
+<p class="note" id="off" hidden>Saved on this device: works offline. On iPad, use Share, then Add to Home Screen.</p>
+<p class="note" id="smp">The text above is a sample written in a typical chatbot style. Works with English, Arabic and German. Files: .docx, .pdf, .txt, .md, .html, .rtf. Photos: any image.</p>
+</div>
+<div class="card res">
+<div class="gauge">
+<svg class="dial" viewBox="0 0 120 120" aria-hidden="true">
+<circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12"/>
+<circle id="arc" cx="60" cy="60" r="50" fill="none" stroke="var(--ai)" stroke-width="12" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 60 60)"/>
+</svg>
+<div>
+<div class="big" id="pct">–</div>
+<div class="verdict" id="ver">Paste text to begin</div>
+<div class="sub" id="conf"></div>
+</div>
+</div>
+<div class="sig" id="sig"></div>
+<button class="copy" id="cp">Copy report</button>
+</div>
+</div>
+</div>
+</header>
+<section class="band hband" id="humanize">
+<div class="wrap">
+<div class="hhead">
+<div>
+<h2 style="font-size:28px">Humanize this text</h2>
+<p class="note" style="font-size:15px;margin:6px 0 0">Rewrites the text above so it reads more naturally, then re-checks it. Best for loosening up your own stiff or AI-assisted drafts; check your school's or employer's rules on AI help.</p>
+</div>
+<div class="cmp" id="h-cmp" hidden><span>Before <b id="h-b">–</b></span><span class="arr">→</span><span>After <b id="h-a">–</b></span></div>
+</div>
+<div class="hgrid">
+<div class="hctl">
+<label for="h-mode">Method</label>
+<select id="h-mode"><option value="rules">Built-in: instant and private</option></select>
+<label for="h-tone">Tone</label>
+<select id="h-tone"><option value="natural">Natural</option><option value="casual">Casual</option><option value="pro">Professional</option><option value="simple">Simple and short</option></select>
+<p class="note" id="h-tnote">Tone applies to Claude rewrites. The built-in method keeps your wording and fixes the machine-like parts.</p>
+<button class="pri" id="h-go">Humanize</button>
+</div>
+<div>
+<label for="h-out">Rewritten text</label>
+<textarea id="h-out" dir="auto" readonly placeholder="Your rewrite will appear here."></textarea>
+<div class="row">
+<button id="h-use" disabled>Use this text</button>
+<button id="h-cp" disabled>Copy</button>
+<button id="h-undo" hidden>Undo</button>
+<span class="count" id="h-st" role="status"></span>
+</div>
+<ul class="find" id="h-log"></ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2 style="font-size:28px">Sentence by sentence</h2>
+<div class="key"><span><i style="background:color-mix(in srgb,var(--coral) 45%,transparent)"></i>Reads machine-written</span><span><i style="background:color-mix(in srgb,var(--coral) 18%,transparent)"></i>Some markers</span><span><i style="background:var(--line)"></i>Reads human</span></div>
+<div class="spec" id="spec"></div>
+</div>
+<div>
+<div class="panel" id="photo" hidden style="margin-bottom:20px">
+<h2>Photo check</h2>
+<div class="photo"><img id="ph-img" alt="Your uploaded photo"><div><b id="ph-name"></b><span class="note" id="ph-meta"></span></div></div>
+<ul class="find" id="ph-find"></ul>
+<div class="row">
+<button id="ph-ocr">Read text from photo</button>
+<button class="pri" id="ph-ai" hidden>Ask Claude: is this image AI-made?</button>
+<button id="ph-x">Remove</button>
+</div>
+<div id="ph-out"></div>
+<p class="note">Metadata is a clue, not proof: screenshots and social media strip it, and it can be faked.</p>
+</div>
+<div class="panel" id="claude" hidden>
+<h2>Second opinion from Claude</h2>
+<p>Ask Claude to read the text and give its own judgment. This sends the text to Claude.</p>
+<button class="pri" id="ask">Ask Claude</button>
+<div id="ai-out"></div>
+</div>
+<div class="panel" style="margin-top:20px">
+<h2>How it works</h2>
+<p>The score blends six signals that tend to differ between chatbot output and people writing on their own:</p>
+<ul>
+<li><b>Burstiness</b>: people mix short and long sentences; models keep them even.</li>
+<li><b>Stock phrases</b>: words like “delve”, “tapestry” and “it’s important to note”.</li>
+<li><b>Contractions</b>: people write “don’t” in English and “hab” or “gibt’s” in German far more often. Not used for Arabic.</li>
+<li><b>Personal voice</b>: “I”, questions, asides and exclamations; in Arabic, dialect words like “يعني” and “عشان” that chatbots rarely use.</li>
+<li><b>Transitions</b>: sentences opening with “Moreover”, “Additionally”, “Overall”.</li>
+<li><b>Lists of three</b>: the habitual “X, Y, and Z” rhythm.</li>
+</ul>
+<p class="warn">No detector is proof.</p>
+<p>Every tool, paid or free, gives false positives, especially on formal, edited or non-native English. Use the score as a prompt to look closer, never as the sole basis for accusing anyone.</p>
+</div>
+</div>
+</div>
+</section>
+
+<script>
+{
+const SAMPLE=`In today's fast-paced digital landscape, effective communication has become more important than ever. It's important to note that clear writing not only fosters understanding but also builds trust between individuals and organizations. Moreover, by leveraging the right tools, teams can streamline their workflows, enhance collaboration, and unlock new opportunities for growth.
+
+Additionally, embracing a culture of continuous learning is crucial for navigating the ever-evolving challenges of the modern workplace. Whether you're a seasoned professional or just starting out, developing strong communication skills is a pivotal step toward success. Furthermore, this multifaceted approach serves as a testament to the power of intentional collaboration.
+
+In conclusion, effective communication is a cornerstone of personal and professional success. By prioritizing clarity, empathy, and consistency, individuals can foster meaningful connections and thrive in a rapidly changing world.`;
+const HUMAN={
+en:`I tried to fix the bike myself on Saturday. Big mistake. The chain kept slipping off the back gear and I couldn't figure out why — turns out I'd put the wheel in crooked, which my neighbour spotted in about four seconds while I was swearing at it.
+
+Anyway, it rides now. Sort of. There's a clicking noise when I go uphill that I'm choosing to ignore until it gets worse? My dad says that's how he's maintained every car he's ever owned, so I guess it runs in the family.`,
+ar:`امبارح رحت عالسوق عشان اشتري بندورة، وطلع المحل مسكر. والله ما كنت متوقع، كل يوم بيكون فاتح لحد الساعة عشرة! رجعت عالبيت وأنا معصب شوي.
+
+أخوي قال لي إنه صاحب المحل مسافر عند أهله. طيب كان علّق ورقة على الباب؟ يعني مش صعبة. المهم، عملت سلطة بدون بندورة وطلعت مش بطالة.`,
+de:`Gestern wollte ich endlich mal den Keller aufräumen. Hab ich natürlich nicht geschafft. Erst hab ich eine Kiste mit alten Fotos gefunden und mich da zwei Stunden festgeguckt, dann hat meine Schwester angerufen.
+
+Naja. Der Keller sieht jetzt irgendwie schlimmer aus als vorher? Ich glaub, ich lass das einfach bis Ostern so. Oder bis zum Umzug, mal schauen.`};
+
+/* Arabic: strip diacritics and tatweel, unify alef and yaa forms, so phrase lists match any spelling */
+const arN=s=>s.replace(/[ً-ْـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي");
+const N=(t,l)=>{t=t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').toLowerCase();return l==="ar"?arN(t):t};
+const rx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const LANG={
+en:{name:"English",
+ phr:["delve","delves","delving","tapestry","testament","landscape","realm","embark","navigate","navigating","leverage","leveraging","seamless","seamlessly","robust","foster","fosters","fostering","pivotal","multifaceted","ever-evolving","ever-changing","showcase","showcasing","elevate","unlock","unlocking","harness","harnessing","intricate","vibrant","crucial","paramount","holistic","streamline","synergy","cornerstone","underscore","underscores","nuanced","bustling","meticulous","meticulously","comprehensive","invaluable","resonate","resonates","empower","empowering","transformative","thrive","in today's","fast-paced","it's important to note","it is important to note","it's worth noting","it is worth noting","plays a crucial role","plays a vital role","a wide range of","not only","but also","whether you're","in conclusion","in summary","rapidly changing","serves as","stands as","dive into","deep dive","at the end of the day","in the realm of","a myriad of","myriad"],
+ tr:["moreover","furthermore","additionally","overall","in conclusion","in summary","however","consequently","ultimately","importantly","notably","thus","therefore","similarly","indeed","firstly","secondly","lastly","finally"],
+ pers:["i","i'm","i've","i'd","i'll","me","my","mine","honestly","anyway","kinda","gonna","wanna","yeah","lol","ok","okay","guess","stuff"],
+ contr:/\b\w+'(t|s|re|ve|ll|d|m)\b/g,contrW:.9,and:"and",cName:"Few contractions",cDesc:"people write “don’t” and “it’s” far more often"},
+de:{name:"German",
+ phr:["in der heutigen","schnelllebig","wichtiger denn je","es ist wichtig zu beachten","es ist wichtig zu betonen","es ist erwähnenswert","es sei darauf hingewiesen","darüber hinaus","des weiteren","zusammenfassend lässt sich sagen","zusammenfassend","abschließend","spielt eine entscheidende rolle","spielt eine zentrale rolle","spielt eine wichtige rolle","von entscheidender bedeutung","nicht nur","sondern auch","vielfältig","facettenreich","nahtlos","ganzheitlich","eintauchen","tauchen wir ein","landschaft","ein zeugnis","unverzichtbar","maßgeblich","fördert","fördern","stärkt","im zeitalter","letztendlich","ob sie nun","egal ob sie","eine reise","bereichern","bereichert","innovativ","ständig wandelnd","sich ständig verändernd","der schlüssel zu","nachhaltig","erfüllt","eine vielzahl von","ein breites spektrum","wertvolle einblicke","optimieren","effektiv"],
+ tr:["darüber hinaus","zudem","außerdem","ferner","des weiteren","zusammenfassend","abschließend","letztendlich","insgesamt","folglich","somit","daher","allerdings","jedoch","schließlich","erstens","zweitens","zuletzt","nicht zuletzt"],
+ pers:["ich","mich","mir","mein","meine","meinen","meiner","halt","irgendwie","echt","krass","naja","egal","lol","okay","ok","glaub","hab","bisschen","eigentlich","ehrlich","mal"],
+ contr:/\b(\w+'s|gibts|gehts|hab|nen|nix|nem|nee|isses|haste|biste|kannste|weißte|glaub|wär|hätt)\b/g,contrW:.8,and:"und",cName:"Few colloquial forms",cDesc:"people write “hab”, “gibt’s” and “nen” in casual German"},
+ar:{name:"Arabic",
+ phr:["في عالمنا اليوم","في عصرنا الحالي","في ظل","سريع التغير","المتسارع","اكثر اهمية من اي وقت مضى","تجدر الاشارة","من الجدير بالذكر","الجدير بالذكر","من المهم ان نلاحظ","من المهم الاشارة","علاوة على ذلك","بالاضافة الى ذلك","اضافة الى ذلك","في الختام","ختاما","باختصار","دورا محوريا","دورا حيويا","دورا هاما","دورا رئيسيا","دورا بارزا","حجر الزاوية","لا يقتصر","لا تقتصر","بل يمتد","بل تمتد","ليس فقط","بل ايضا","في نهاية المطاف","مما يسهم في","يسهم في","تسهم في","يساهم في","تساهم في","تعزيز","متعدد الاوجه","شهادة على","نسيج","افاق جديدة","الافاق","بشكل فعال","بشكل كبير","بشكل ملحوظ","على حد سواء","مجموعة واسعة من","لا غنى عنه","رحلة","الابداع","الامكانات","بلا شك"],
+ tr:["علاوة على ذلك","بالاضافة الى ذلك","اضافة الى ذلك","في الختام","ختاما","من ناحية اخرى","وبالتالي","بالتالي","لذلك","ومع ذلك","في النهاية","في نهاية المطاف","اولا","ثانيا","اخيرا","باختصار","كما ان","علاوة"],
+ pers:["انا","وانا","يعني","والله","بصراحة","شو","ايش","ليش","مش","مو","هيك","كتير","عشان","علشان","زي","دلوقتي","هلق","اللي","ههه","هههه","تبعي","عندي","احنا","طيب","المهم","امبارح","بدي","هسا","اوكي","يلا","شوي","كمان","خلص"],
+ contr:null,contrW:0,and:"و",cName:"",cDesc:""}
+};
+for(const k in LANG){const c=LANG[k],ar=k==="ar",pre=ar?"(?:^|[^\\p{L}])[وفبل]?":"(?:^|[^\\p{L}])",post=k==="en"?"(?=[^\\p{L}]|$)":"";
+ c.res=c.phr.map(p=>{const q=N(p,k);return[q,new RegExp(pre+rx(q)+post,"gu")]});
+ c.trx=new RegExp("^[\"'«(]?"+(ar?"[وف]?":"")+"("+c.tr.map(t=>rx(N(t,k))).join("|")+")(?![\\p{L}])","u");
+ c.ps=new Set(c.pers.map(p=>N(p,k)));
+ c.tri=ar?/[^،.؟!\n]{2,40}،[^،.؟!\n]{2,40}،\s*و\p{L}+/gu:new RegExp("[\\p{L}'-]+(?: [\\p{L}'-]+){0,2}, [\\p{L}'-]+(?: [\\p{L}'-]+){0,2},? "+c.and+" [\\p{L}'-]+","giu");}
+
+const clamp=v=>Math.max(0,Math.min(1,v));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const words=s=>s.match(/[\p{L}\p{N}'’-]+/gu)||[];
+const splitS=t=>(t.match(/[^.!?؟\n]+[.!?؟]+["')\]»]*|[^.!?؟\n]+$/gm)||[]).map(s=>s.trim()).filter(s=>words(s).length>0);
+const detect=t=>{const ar=(t.match(/[؀-ۿ]/g)||[]).length,lat=(t.match(/[A-Za-zÀ-ÿ]/g)||[]).length;if(ar>lat*.5&&ar>0)return"ar";
+ const w=words(t.toLowerCase());let de=0,en=0;const D=new Set(["der","die","das","und","ist","nicht","ich","ein","eine","zu","mit","auf","für","sich","auch","dass","es","wir","sie","werden","sind"]),E=new Set(["the","and","is","of","to","in","that","it","was","for","with","you","are","this","be","have","not","they"]);
+ for(const x of w){if(D.has(x))de++;if(E.has(x))en++}if(/[äöüß]/i.test(t))de+=2;return de>en?"de":"en"};
+let langSel="auto";
+const curLang=t=>langSel==="auto"?detect(t):langSel;
+const phraseHits=(low,c)=>{let n=0,f=[];for(const[q,re]of c.res){re.lastIndex=0;const m=low.match(re);if(m){n+=m.length;f.push(q)}}return{n,f}};
+const persCount=(s,c,k)=>words(N(s,k)).filter(w=>c.ps.has(w)).length;
+const contrCount=(s,c)=>c.contr?(s.match(c.contr)||[]).length:0;
+const triCount=(s,c)=>{c.tri.lastIndex=0;return(s.match(c.tri)||[]).length};
+
+function analyze(raw){
+  const k=curLang(raw),c=LANG[k],t=raw.replace(/[‘’]/g,"'"),W=words(t),n=W.length,S=splitS(t);
+  if(n<1)return null;
+  const lens=S.map(s=>words(s).length),mean=lens.reduce((a,b)=>a+b,0)/Math.max(1,lens.length);
+  const sd=Math.sqrt(lens.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,lens.length)),cv=mean?sd/mean:0;
+  const low=N(t,k),ph=phraseHits(low,c);
+  const contr=contrCount(k==="de"?t.toLowerCase():t,c),pers=persCount(t,c,k)+(t.match(/[?!؟]|\(|—|\.\.\.|…/g)||[]).length;
+  const tr=S.filter(s=>c.trx.test(N(s,k))).length,tri=S.reduce((a,s)=>a+triCount(s,c),0);
+  const per100=x=>x/n*100,phD=ph.f.slice(0,4).join(", ")+(ph.f.length>4?"…":"");
+  const sig=[
+    {k:"Even sentence lengths",d:`Variation ${cv.toFixed(2)} (people usually above 0.5)`,v:clamp((0.62-cv)/0.37),w:1.3},
+    {k:"Stock AI phrases",d:ph.n?`${ph.n} found: ${phD}`:"None found",v:clamp(per100(ph.n)/2.2),w:1.6},
+    {k:c.cName,d:`${per100(contr).toFixed(1)} per 100 words`,v:clamp(1-per100(contr)/2.5),w:c.contrW},
+    {k:k==="ar"?"No personal or dialect voice":"No personal voice",d:`${pers} personal markers`,v:clamp(1-per100(pers)/3),w:k==="ar"?1.4:.9},
+    {k:"Transition openers",d:`${tr} of ${S.length} sentences`,v:clamp(tr/Math.max(1,S.length)/0.25),w:1.1},
+    {k:"Lists of three",d:`${tri} found`,v:clamp(tri/Math.max(1,S.length)/0.3),w:.8}
+  ].filter(s=>s.w>0);
+  const tw=sig.reduce((a,s)=>a+s.w,0);
+  const score=clamp((sig.reduce((a,s)=>a+s.v*s.w,0)/tw-0.15)/0.7);
+  const per=S.map((s,i)=>{const l=N(s,k),h=phraseHits(l,c),wl=lens[i],why=[],pc=persCount(s,c,k),cc=contrCount(k==="de"?s.toLowerCase():s,c);let v=0;
+    if(h.n){v+=Math.min(.6,h.n*.3);why.push("stock phrase: "+h.f.join(", "))}
+    if(c.trx.test(l)){v+=.25;why.push("transition opener")}
+    if(triCount(s,c)){v+=.2;why.push("list of three")}
+    if(!cc&&!pc&&!/[?!؟]/.test(s)&&wl>=12&&wl<=34){v+=.2;why.push("formal, mid-length")}
+    if(wl<7||/[?!؟]/.test(s)||pc)v-=.2;
+    return{s,v:clamp(v),why}});
+  return{score,sig,per,n,S:S.length,k};
+}
+
+let last=null,source="";
+function render(){
+  const raw=$("txt").value,r=analyze(raw),arc=$("arc");
+  $("cnt").textContent=(r?r.n:0)+" words";
+  $("lang-auto").textContent=langSel==="auto"&&raw.trim()?`Auto (${LANG[detect(raw)].name})`:"Auto-detect";
+  last=r;
+  if(!r){$("pct").textContent="–";$("ver").textContent="Paste text to begin";$("conf").textContent="";$("sig").innerHTML="";$("spec").innerHTML='<p class="note">Your marked-up text will appear here.</p>';arc.style.strokeDashoffset=314.16;return}
+  const p=Math.round(2+r.score*96);r.p=p;
+  arc.style.strokeDashoffset=314.16*(1-r.score);
+  arc.style.stroke=p>=60?"var(--ai)":p>=35?"#e0a030":"var(--hum)";
+  $("pct").textContent=p+"%";
+  r.verdict=p>=75?"Likely AI-generated":p>=55?"Probably AI-assisted":p>=35?"Mixed signals":"Likely human-written";
+  $("ver").textContent=r.verdict;
+  $("conf").textContent=r.n<80?"Too short for a confident result: 150+ words works best.":`Chance it reads machine-written, from ${r.S} ${LANG[r.k].name} sentences.`;
+  $("sig").innerHTML=r.sig.map(s=>{const v=Math.round(s.v*100),c=v>=60?"var(--ai)":v>=35?"#e0a030":"var(--hum)";return`<div class="s"><div><b>${esc(s.k)}</b><small dir="auto">${esc(s.d)}</small></div><div class="bar"><i style="width:${Math.max(3,v)}%;background:${c}"></i></div><em>${v}</em></div>`}).join("");
+  const sp=$("spec");sp.dir=r.k==="ar"?"rtl":"ltr";
+  sp.innerHTML=r.per.map(x=>{const a=x.v>=.45?45:x.v>=.2?18:0;const st=a?`background:color-mix(in srgb,var(--coral) ${a}%,transparent)`:"";const tt=x.why.length?` title="${esc(x.why.join("; "))}"`:"";return`<span style="${st}"${tt}>${esc(x.s)}</span>`}).join(" ");
+  try{localStorage.setItem("aidet-text",raw)}catch(e){}
+}
+
+/* status line */
+const status=(m,err)=>{const s=$("st");s.textContent=m||"";s.classList.toggle("err",!!err)};
+
+/* lazy library loading from the allowed CDNs */
+const libs={};
+const load=src=>libs[src]||(libs[src]=new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>{delete libs[src];no(new Error("Couldn't load a helper library. Check your connection."))};document.head.appendChild(s)}));
+const CDN={jszip:"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",pdf:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",pdfw:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",tess:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"};
+const LOCAL={jszip:"lib/jszip.min.js",pdf:"lib/pdf.min.js",pdfw:"lib/pdf.worker.min.js",tess:"lib/tesseract/tesseract.min.js"};
+const local={};
+const lib=async k=>{if(location.protocol!=="file:"){try{await load(LOCAL[k]);local[k]=true;return}catch(e){}}await load(CDN[k])};
+
+async function readDocx(f){
+  await lib("jszip");
+  const zip=await JSZip.loadAsync(await f.arrayBuffer()),x=zip.file("word/document.xml");
+  if(!x)throw new Error("This doesn't look like a Word .docx file.");
+  const doc=new DOMParser().parseFromString(await x.async("string"),"application/xml"),W="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  return[...doc.getElementsByTagNameNS(W,"p")].map(p=>{let s="";for(const el of p.getElementsByTagNameNS(W,"*")){if(el.localName==="t")s+=el.textContent;else if(el.localName==="tab")s+="\t";else if(el.localName==="br")s+="\n"}return s}).join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+async function readPdf(f){
+  await lib("pdf");
+  pdfjsLib.GlobalWorkerOptions.workerSrc=local.pdf?LOCAL.pdfw:CDN.pdfw;
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,max=Math.min(pdf.numPages,60),out=[];
+  for(let i=1;i<=max;i++){status(`Reading ${f.name}: page ${i} of ${max}…`);const tc=await(await pdf.getPage(i)).getTextContent();out.push(tc.items.map(it=>it.str+(it.hasEOL?"\n":"")).join(""))}
+  const t=out.join("\n\n").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+  if(!t)throw new Error("This PDF has no selectable text. If it's a scan, upload a photo of the page instead.");
+  return t+(pdf.numPages>max?`\n\n(Only the first ${max} of ${pdf.numPages} pages were read.)`:"");
+}
+const rtf=s=>s.replace(/\\par[d]?/g,"\n").replace(/\{\\\*[^{}]*\}|\\[a-z]+-?\d* ?|[{}]/g,"").replace(/\\'([0-9a-f]{2})/gi,(m,h)=>String.fromCharCode(parseInt(h,16))).trim();
+async function readFile(f){
+  if(!f)return;
+  if(f.type.startsWith("image/")||/\.(png|jpe?g|webp|gif|heic|bmp|avif)$/i.test(f.name))return loadPhoto(f);
+  if(f.size>25e6)return status("That file is over 25 MB. Try a smaller one.",true);
+  const ext=(f.name.split(".").pop()||"").toLowerCase();
+  status(`Reading ${f.name}…`);
+  try{
+    let t;
+    if(ext==="docx")t=await readDocx(f);
+    else if(ext==="pdf"||f.type==="application/pdf")t=await readPdf(f);
+    else if(ext==="doc")throw new Error("Old .doc files can't be read here. Save it as .docx or PDF and try again.");
+    else{t=await f.text();if(ext==="html"||ext==="htm")t=new DOMParser().parseFromString(t,"text/html").body.innerText||"";else if(ext==="rtf")t=rtf(t)}
+    if(!t.trim())throw new Error("No text found in that file.");
+    $("txt").value=t;$("smp").hidden=true;source=f.name;render();
+    status(`Loaded ${f.name} (${words(t).length} words).`);
+  }catch(e){status(e.message||"Couldn't read that file.",true)}
+}
+
+/* photos */
+let photo=null,sample=null,canImg=false;
+async function shrink(f,max=1568){
+  const bmp=await createImageBitmap(f),k=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+  c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,"image/jpeg",.9));
+}
+async function scanMeta(f,w,h){
+  const u=new Uint8Array(await f.arrayBuffer()),dec=new TextDecoder("latin1");
+  const s=dec.decode(u.subarray(0,262144))+"\n"+dec.decode(u.subarray(Math.max(0,u.length-65536))),F=[];
+  const AI=[[/trainedAlgorithmicMedia/,"Its metadata labels it as made by AI (IPTC digital source type)."],[/DALL.{0,2}E|OpenAI/i,"Its metadata mentions OpenAI / DALL·E."],[/Midjourney/i,"Its metadata mentions Midjourney."],[/Stable Diffusion|Steps: \d+, Sampler:|Negative prompt/i,"It contains Stable Diffusion generation settings."],[/ComfyUI|"class_type"/,"It contains a ComfyUI workflow."],[/NovelAI/i,"Its metadata mentions NovelAI."],[/Firefly/i,"Its metadata mentions Adobe Firefly."],[/Imagen|Gemini|SynthID/i,"Its metadata mentions Google Imagen or Gemini."],[/Leonardo\.?Ai/i,"Its metadata mentions Leonardo.Ai."],[/InvokeAI|sd-metadata/i,"It contains InvokeAI settings."],[/Bing Image Creator|Microsoft Designer/i,"Its metadata mentions Microsoft's image creator."]];
+  for(const[re,t]of AI)if(re.test(s))F.push(["ai",t]);
+  if(/c2pa/.test(s)&&/jumb/i.test(s))F.push(["",'It carries Content Credentials (C2PA). Check who made it at contentcredentials.org/verify.']);
+  if(/Exif\0\0/.test(s)){const m=s.match(/\b(Apple|Canon|NIKON|SONY|SAMSUNG|samsung|Google|FUJIFILM|OLYMPUS|Panasonic|HUAWEI|Xiaomi|OnePlus|LEICA|Leica|GoPro|motorola|OPPO|vivo|Nokia)\b/),md=s.match(/(iPhone[\w ]{0,14}|Pixel[\w ]{0,10}|Canon EOS[\w ]{0,10}|SM-[A-Z0-9]{3,8}|ILCE-\w+|NIKON [A-Z]\w*)/);
+    if(m)F.push(["hu",`Camera information present: ${m[1]}${md?" "+md[1].trim():""}. Real cameras write this; generators usually don't.`])}
+  const ed=s.match(/Adobe Photoshop[\w .]{0,12}|Lightroom|GIMP|Snapseed|Picsart|Canva/);if(ed)F.push(["",`Edited with ${ed[0].trim()}.`]);
+  const sizes=["1024x1024","1792x1024","1024x1792","1536x1024","1024x1536","512x512","768x768","896x1152","1152x896","832x1216","1216x832","1344x768","768x1344","2048x2048"];
+  if(sizes.includes(w+"x"+h))F.push(["",`Its size (${w}×${h}) is a common AI-generator default. A weak clue on its own.`]);
+  if(!F.length)F.push(["","No camera or AI-generator metadata. This is normal for screenshots and images saved from social media, so it proves nothing either way."]);
+  return F;
+}
+async function loadPhoto(f){
+  if(f.size>40e6)return status("That photo is over 40 MB. Try a smaller one.",true);
+  photo={f,url:URL.createObjectURL(f)};const img=$("ph-img");img.src=photo.url;
+  $("photo").hidden=false;$("ph-out").textContent="";$("ph-name").textContent=f.name||"Pasted image";
+  status(`Added photo ${f.name||""}. See Photo check below.`.replace("  "," "));
+  await img.decode().catch(()=>{});
+  const w=img.naturalWidth,h=img.naturalHeight;$("ph-meta").textContent=` ${w}×${h} px · ${(f.size/1048576).toFixed(1)} MB`;
+  $("ph-find").innerHTML=(await scanMeta(f,w,h)).map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join("");
+  $("photo").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"nearest"});
+}
+$("ph-x").addEventListener("click",()=>{if(photo)URL.revokeObjectURL(photo.url);photo=null;$("photo").hidden=true;$("ph-img").removeAttribute("src")});
+$("ph-ocr").addEventListener("click",async()=>{
+  if(!photo)return;const b=$("ph-ocr"),out=$("ph-out");b.disabled=true;
+  try{
+    let t;
+    if(sample&&canImg){out.textContent="Claude is reading the text in your photo…";
+      t=(await sample("Transcribe all of the text in this image exactly as written, in its original language, keeping paragraph breaks. Output only the text, nothing else. If there is no text, output exactly: NO_TEXT",{images:[await shrink(photo.f)],modelTier:"quick"})).text.trim();}
+    else{out.textContent="Loading the text reader…";await lib("tess");
+      const L={en:"eng",de:"deu",ar:"ara"},lg=langSel==="auto"?"eng+deu+ara":L[langSel];
+      const wk=await Tesseract.createWorker(lg,1,{...(local.tess?{workerPath:"lib/tesseract/worker.min.js",corePath:"lib/tesseract/",langPath:"lib/tessdata",workerBlobURL:false}:{}),logger:m=>{if(m.status)out.textContent=`${m.status[0].toUpperCase()+m.status.slice(1)}… ${Math.round((m.progress||0)*100)}%`}});
+      t=(await wk.recognize(photo.f)).data.text.trim();await wk.terminate();}
+    if(!t||t==="NO_TEXT"){out.textContent="No readable text found in this photo.";}
+    else{t=unwrap(t).trim();$("txt").value=t;$("smp").hidden=true;source=photo.f.name||"photo";render();out.textContent=`Read ${words(t).length} words from the photo and checked them above.`;$("txt").scrollIntoView({block:"nearest"})}
+  }catch(e){out.textContent=e&&e.code==="rate_limited"?"Too many requests just now. Try again in a minute.":"Couldn't read text from this photo here. Download the page and open it in your browser to use the built-in reader, or type the text in."}
+  b.disabled=false;
+});
+$("ph-ai").addEventListener("click",async()=>{
+  if(!photo||!sample)return;const b=$("ph-ai"),out=$("ph-out");b.disabled=true;out.textContent="Claude is looking at the image…";
+  try{
+    const res=await sample.json(`You are an expert in spotting AI-generated or AI-edited images. Look closely at this image: hands, text, reflections, lighting, textures, backgrounds, edges and anything physically impossible. Estimate the probability (0-100) that it was made or heavily altered by AI. Be calibrated: real photos can look polished, and many AI images look real. Reply as JSON only: {"probability": number, "verdict": "short phrase", "reasons": ["up to 4 short, specific observations"]}.`,{images:[await shrink(photo.f)],modelTier:"default"});
+    const pr=Math.max(0,Math.min(100,Math.round(+res.probability||0)));
+    out.innerHTML=`<div class="big">${pr}%</div><div class="verdict">${esc(res.verdict||"")}</div><ul>${(Array.isArray(res.reasons)?res.reasons:[]).slice(0,4).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  }catch(e){out.textContent=e&&e.code==="rate_limited"?"Too many requests just now. Try again in a minute.":"Claude couldn't check this image this time."}
+  b.disabled=false;
+});
+
+/* inputs */
+let saved=null,savedLang=null;try{saved=localStorage.getItem("aidet-text");savedLang=localStorage.getItem("aidet-lang")}catch(e){}
+if(savedLang&&$("lang").querySelector(`option[value="${savedLang}"]`)){langSel=savedLang;$("lang").value=savedLang}
+$("txt").value=saved??SAMPLE;
+$("smp").hidden=$("txt").value!==SAMPLE;
+let tm;$("txt").addEventListener("input",()=>{$("smp").hidden=true;source="";status("");clearTimeout(tm);tm=setTimeout(render,250)});
+$("lang").addEventListener("change",e=>{langSel=e.target.value;try{localStorage.setItem("aidet-lang",langSel)}catch(x){}render()});
+$("go").addEventListener("click",render);
+$("clr").addEventListener("click",()=>{$("txt").value="";$("smp").hidden=true;source="";status("");render();$("txt").focus()});
+$("ex").addEventListener("click",()=>{const k=langSel==="auto"?"en":langSel;$("txt").value=HUMAN[k];$("smp").hidden=true;source="";status(`Loaded a casual ${LANG[k].name} example written by a person.`);render()});
+$("up").addEventListener("click",()=>$("f-doc").click());
+$("pic").addEventListener("click",()=>$("f-img").click());
+$("f-doc").addEventListener("change",e=>{readFile(e.target.files[0]);e.target.value=""});
+$("f-img").addEventListener("change",e=>{if(e.target.files[0])loadPhoto(e.target.files[0]);e.target.value=""});
+const box=$("inbox");
+box.addEventListener("dragover",e=>{e.preventDefault();box.classList.add("over")});
+box.addEventListener("dragleave",e=>{if(!box.contains(e.relatedTarget))box.classList.remove("over")});
+box.addEventListener("drop",e=>{e.preventDefault();box.classList.remove("over");const f=e.dataTransfer.files[0];if(f)readFile(f)});
+$("txt").addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith("image/"));if(f){e.preventDefault();loadPhoto(f)}});
+$("cp").addEventListener("click",async()=>{
+  if(!last)return status("Nothing to copy yet.",true);
+  const r=last,rep=[`AI text detector report${source?" for "+source:""}`,`Score: ${r.p}% (${r.verdict})`,`Language: ${LANG[r.k].name} · ${r.n} words · ${r.S} sentences`,"",...r.sig.map(s=>`${s.k}: ${Math.round(s.v*100)} (${s.d})`),"","Flagged sentences:",...r.per.filter(x=>x.v>=.45).map(x=>`• ${x.s} [${x.why.join("; ")}]`),"","A detector score is a clue, not proof."].join("\n");
+  try{await navigator.clipboard.writeText(rep);status("Report copied.")}catch(e){status("Your browser blocked copying. Select the text manually instead.",true)}
+});
+/* ---------- humanizer: built-in rules ---------- */
+/* join hard line wraps (PDFs, photos) inside paragraphs, keep blank-line paragraph breaks */
+const unwrap=t=>t.replace(/\r/g,"").replace(/([^\n])\n(?!\n)/g,"$1 ").replace(/ {2,}/g," ");
+const AD="[\\u064B-\\u0652\\u0640]*";
+const arR=p=>p.split("").map(ch=>/\s/.test(ch)?"\\s+":/[اأإآ]/.test(ch)?"[اأإآ]"+AD:/[يى]/.test(ch)?"[يى]"+AD:/[ةه]/.test(ch)?"[ةه]"+AD:rx(ch)+AD).join("");
+const capF=s=>s.replace(/^(\s*["'«(]?)(\p{Ll})/u,(m,a,b)=>a+b.toUpperCase());
+const keepCase=(m,r)=>m[0]&&m[0]===m[0].toUpperCase()&&m[0]!==m[0].toLowerCase()?r.charAt(0).toUpperCase()+r.slice(1):r;
+const W_=(s,f="gi")=>new RegExp("\\b"+s+"\\b",f);
+const HR={
+en:{phr:[
+ [/\bin today's (?:fast-paced |ever-changing |rapidly changing |ever-evolving |modern )*(?:digital )?(?:world|landscape|age|society|era)\b/gi,"these days"],
+ [/\bit(?:'s| is) (?:important|worth|crucial) (?:to note|noting|to remember|to recognize) that\s*/gi,""],
+ [/\bplay(s?) an? (?:crucial|vital|pivotal|key|significant|essential|important) role\b/gi,"play$1 a big part"],
+ [/\b(?:serves|stands) as a testament to\b/gi,"shows"],[/\bis a testament to\b/gi,"shows"],[/\ba testament to\b/gi,"proof of"],
+ [/\b(?:serves|stands) as\b/gi,"is"],[/\b(?:serve|stand) as\b/gi,"are"],
+ [/\b(?:the )?rich tapestry of\b/gi,"the mix of"],[/\btapestry\b/gi,"mix"],
+ [/\bdelv(?:e|ing) (?:deep )?into\b/gi,m=>keepCase(m,/ing/i.test(m)?"digging into":"dig into")],[/\bdelves into\b/gi,"digs into"],
+ [/\b(digital|business|modern|competitive|media|political|tech|technology|online) landscape\b/gi,"$1 world"],
+ [/\bin the realm of\b/gi,"in"],[/\brealm\b/gi,"world"],[/\bembark(s|ed|ing)? on\b/gi,(m,a)=>keepCase(m,"start"+(a==="s"?"s":a==="ed"?"ed":a==="ing"?"ing":""))],
+ [/\bnavigat(e|es|ing) (?:the )?(?=challenges|complexities|world)/gi,(m,a)=>keepCase(m,a==="ing"?"dealing with the ":a==="es"?"deals with the ":"deal with the ")],
+ [/\bleverag(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"using":a==="es"?"uses":"use")],[/\butiliz(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"using":a==="es"?"uses":"use")],
+ [/\bseamlessly\b/gi,"smoothly"],[/\bseamless\b/gi,"smooth"],[/\brobust\b/gi,"solid"],
+ [/\bfoster(s|ing|ed)?\b/gi,(m,a)=>keepCase(m,"build"+(a==="ed"?"t":a||""))],[/\bpivotal\b/gi,"key"],[/\bmultifaceted\b/gi,"many-sided"],
+ [/\bever-(?:evolving|changing)\b/gi,"changing"],[/\bshowcas(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"showing":a==="es"?"shows":"show")],
+ [/\belevat(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"improving":a==="es"?"improves":"improve")],[/\bunlock(s|ing)?\b/gi,(m,a)=>keepCase(m,"open"+(a||"")+" up")],
+ [/\bharness(es|ing)?\b/gi,(m,a)=>keepCase(m,a==="ing"?"using":a==="es"?"uses":"use")],[/\bintricate\b/gi,"complicated"],[/\bvibrant\b/gi,"lively"],
+ [/\bparamount\b/gi,"most important"],[/\bholistic\b/gi,"whole"],[/\bstreamlin(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"simplifying":a==="es"?"simplifies":"simplify")],
+ [/\ba cornerstone of\b/gi,"central to"],[/\bcornerstone\b/gi,"core"],[/\bunderscor(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"showing":a==="es"?"shows":"show")],
+ [/\bmeticulously\b/gi,"carefully"],[/\bmeticulous\b/gi,"careful"],[/\bcomprehensive\b/gi,"full"],[/\binvaluable\b/gi,"really useful"],
+ [/\bempower(s|ing)?\b/gi,(m,a)=>keepCase(m,"help"+(a||""))],[/\btransformative\b/gi,"big"],[/\bthriv(e|es|ing)\b/gi,(m,a)=>keepCase(m,a==="ing"?"doing well":a==="es"?"does well":"do well")],
+ [/\ba myriad of\b/gi,"lots of"],[/\bmyriad\b/gi,"many"],[/\ba wide (?:range|array|variety) of\b/gi,"all kinds of"],[/\ba variety of\b/gi,"different"],
+ [/\bin order to\b/gi,"to"],[/\bdue to the fact that\b/gi,"because"],[/\bmore important than ever\b/gi,"more important than it used to be"],
+ [/\bbustling\b/gi,"busy"],[/\bcrucial\b/gi,"important"],[/\bnuanced\b/gi,"subtle"],[/\bresonat(e|es)\b/gi,(m,a)=>keepCase(m,a==="es"?"connects":"connect")],
+ [/\bnot only (.{1,60}?),? but also\b/gi,"$1 and"]],
+ open:/^(?:moreover|furthermore|additionally|in addition|importantly|notably|indeed|consequently),\s*/i,
+ close:/^(?:in conclusion|in summary|to sum up|all in all|in essence|overall|ultimately),\s*/i,
+ alt:["Also, ","Plus, ","On top of that, ","","And "],altEnd:["So ","In short, "],
+ contr:[["it is","it's"],["is not","isn't"],["are not","aren't"],["do not","don't"],["does not","doesn't"],["did not","didn't"],["cannot","can't"],["can not","can't"],["will not","won't"],["would not","wouldn't"],["should not","shouldn't"],["could not","couldn't"],["have not","haven't"],["has not","hasn't"],["they are","they're"],["we are","we're"],["you are","you're"],["that is","that's"],["there is","there's"],["what is","what's"],["i am","I'm"],["let us","let's"],["you will","you'll"],["we will","we'll"],["it will","it'll"]],
+ split:/,\s+(and|but|so|which means)\s+/i,joinW:{and:"And",but:"But",so:"So","which means":"That means"}},
+de:{phr:[
+ [/\bin der heutigen (?:schnelllebigen |modernen |digitalen )*(?:Welt|Zeit|Gesellschaft)\b/gi,"heute"],[/\bim heutigen (?:digitalen )?Zeitalter\b/gi,"heute"],
+ [/\bes ist (?:wichtig|erwähnenswert) zu (?:beachten|betonen|erwähnen), dass\b/gi,"wichtig ist, dass"],[/\bes sei darauf hingewiesen, dass\b/gi,"wichtig ist, dass"],
+ [/\bzusammenfassend lässt sich sagen, dass\b/gi,"unterm Strich heißt das, dass"],[/\bwichtiger denn je\b/gi,"richtig wichtig"],
+ [/\beine (?:entscheidende|zentrale|wichtige|maßgebliche|bedeutende) Rolle\b/gi,"eine große Rolle"],[/\bvon entscheidender Bedeutung\b/gi,"sehr wichtig"],
+ [/\bnachhaltig (?=[a-zäöüß]+en\b)/g,"auf Dauer "],[/\bfacettenreich/gi,"vielseitig"],[/\bnahtlos\b/gi,"glatt"],[/\bunverzichtbar/gi,"wichtig"],
+ [/\bletztendlich\b/gi,"am Ende"],[/\beine Vielzahl (?:von|an)\b/gi,"viele"],[/\bein breites Spektrum (?:von|an)\b/gi,"viele"],[/\bwertvolle Einblicke\b/gi,"gute Einblicke"],
+ [/\btauchen wir ein in\b/gi,"schauen wir uns an:"],[/\bim Zeitalter\b/gi,"in Zeiten"],[/\boptimieren\b/gi,"verbessern"],[/\bmaßgeblich\b/gi,"stark"],[/\bnicht nur (.{1,80}?),? sondern auch\b/gi,"$1 und"],[/\bein ganzheitlicher Ansatz\b/gi,"der Blick aufs Ganze"],[/\beinen ganzheitlichen Ansatz\b/gi,"den Blick aufs Ganze"]],
+ open:/^(?:darüber hinaus|zudem|außerdem|ferner|des weiteren|des Weiteren|insgesamt|letztendlich|folglich)\s*,?\s*/i,
+ close:/^(?:abschließend|zusammenfassend)\s*,?\s*/i,
+ alt:["Auch ","Dazu ","Auch "],altEnd:["Am Ende ","Unterm Strich "],
+ contr:[["gibt es","gibt's"],["geht es","geht's"],["ich habe","ich hab"],["habe ich","hab ich"],["wie geht es","wie geht's"]],
+ split:/,\s+(und|aber)\s+/i,joinW:{und:"Und",aber:"Aber"}},
+ar:{phr:[
+ ["في عالمنا اليوم سريع التغير،","اليوم،"],["في عالمنا اليوم المتسارع،","اليوم،"],["في عالمنا اليوم","اليوم"],["في عصرنا الحالي","اليوم"],
+ ["أكثر أهمية من أي وقت مضى","أهم من قبل"],["ومن الجدير بالذكر أن ",""],["من الجدير بالذكر أن ",""],["وتجدر الإشارة إلى أن ",""],["تجدر الإشارة إلى أن ",""],["من المهم أن نلاحظ أن ",""],
+ [/دور[اً]{1,2}\s+(?:محوري|حيوي|هام|رئيسي|بارز)[اً]{1,2}/g,"دورًا كبيرًا"],["حجر الزاوية في","أساس"],["حجر الزاوية","الأساس"],
+ ["بشكل فعال","بشكل جيد"],["بشكل ملحوظ","بوضوح"],["مما يسهم في","وهذا يساعد في"],["يسهم في","يساعد في"],["تسهم في","تساعد في"],["يساهم في","يساعد في"],["تساهم في","تساعد في"],
+ [/(?:لا|ل[اآ]) ?[تي]قتصر علي?ى? ([^،.]{1,60})،\s*بل [تي]متد ل[تي]شمل/g,"تشمل $1 وكذلك"],["تعزيز","دعم"],["مجموعة واسعة من","الكثير من"],["لا غنى عنه","ضروري"],["بلا شك، ",""],["بلا شك",""],["على حد سواء","معًا"],["متعدد الأوجه","متنوع"]],
+ open:new RegExp("^و?(?:"+["علاوة على ذلك","بالإضافة إلى ذلك","إضافة إلى ذلك","من ناحية أخرى"].map(arR).join("|")+")\\s*،?\\s*"),
+ close:new RegExp("^و?(?:"+["في الختام","ختامًا","ختاما","باختصار","في نهاية المطاف"].map(arR).join("|")+")\\s*،?\\s*"),
+ alt:["و","كما ","و"],altEnd:["",""],contr:[],
+ split:/،\s+(?=و\p{L})/u,joinW:null}
+};
+for(const k in HR)HR[k].phr=HR[k].phr.map(([a,b])=>[typeof a==="string"?new RegExp(arR(a),"g"):a,b]);
+
+function humanizeRules(raw,k){
+  const c=HR[k],log={phr:0,open:0,contr:0,split:0};let t=unwrap(raw).replace(/[\u2018\u2019]/g,"'");
+  for(const[re,rep]of c.phr){t=t.replace(re,(...a)=>{log.phr++;const m=a[0];let r=typeof rep==="function"?rep(...a):rep.replace(/\$(\d)/g,(x,n)=>a[+n]??"");return k==="ar"?r:keepCase(m,r)})}
+  for(const[a,b]of c.contr){t=t.replace(W_(a),m=>{log.contr++;return keepCase(m,b)})}
+  let oi=0,ci=0;
+  const paras=t.split(/\n{2,}/).map(p=>{
+    const S=splitS(p);if(!S.length)return p;
+    const out=[];
+    S.forEach((s,i)=>{
+      let x=s.trim();
+      if(c.open.test(x)){log.open++;x=x.replace(c.open,"");const al=c.alt[oi++%c.alt.length];x=k==="ar"?al+x:capF(al+(al?x:capF(x)))}
+      else if(c.close.test(x)){log.open++;x=x.replace(c.close,"");const al=c.altEnd[ci++%c.altEnd.length];x=k==="ar"?al+x:capF(al+(al?x:capF(x)))}
+      if(k==="de"&&/^(Auch|Dazu) /.test(x)){} 
+      x=x.replace(/^\s*,\s*/,"");if(k!=="ar")x=capF(x);
+      const wl=words(x).length,m=x.match(c.split);
+      if(wl>=22&&m&&(i+log.split)%2===0){const at=m.index,L=x.slice(0,at),R=x.slice(at+m[0].length);
+        if(words(L).length>=7&&words(R).length>=5){log.split++;const end=k==="ar"?".":".";out.push(L.replace(/[,،]\s*$/,"")+end);out.push(k==="ar"?R:(c.joinW[m[1].toLowerCase()]||"")+" "+R);return}}
+      out.push(x)});
+    return out.join(" ")});
+  t=paras.join("\n\n");if(k==="en")t=t.replace(/\b([Aa]) (important|open|all-)/g,"$1n $2").replace(/\b([Aa])n (complicated|really|solid|smooth|key|lively|full|big|careful|busy|subtle|whole|many-sided|mix|core|most|proof)\b/g,"$1 $2");t=t.replace(/ {2,}/g," ").replace(/\s+([,.;:!?،])/g,"$1");
+  return{t,log};
+}
+
+/* ---------- humanizer: UI ---------- */
+let undoText=null,hBusy=false,hCtl=null;
+const hRes=$("h-out");
+function showCmp(before,after){$("h-cmp").hidden=false;const f=r=>r?Math.round(2+r.score*96)+"%":"–";$("h-b").textContent=f(before);$("h-a").textContent=f(after)}
+function hDone(t,before){
+  hRes.value=t;$("h-use").disabled=$("h-cp").disabled=!t.trim();
+  const after=analyze(t);showCmp(before,after);
+  hRes.dir=after&&after.k==="ar"?"rtl":"auto";
+}
+async function runHumanize(){
+  const raw=$("txt").value.trim();if(!raw){$("h-st").textContent="Add some text above first.";return}
+  if(hBusy){hCtl?.abort();return}
+  const k=curLang(raw),before=analyze(raw),mode=$("h-mode").value;$("h-log").innerHTML="";
+  if(mode==="rules"){
+    const{t,log}=humanizeRules(raw,k);hDone(t,before);
+    const L=[[log.phr,"stock phrases replaced with plainer words"],[log.open,"stiff sentence openers changed"],[log.contr,k==="de"?"colloquial short forms added":"contractions added"],[log.split,"long sentences split"]].filter(x=>x[0]);
+    $("h-log").innerHTML=(L.length?L.map(([n,s])=>`<li class="hu">${n} ${esc(s)}</li>`).join(""):'<li>Nothing obvious to change. Try the Claude method for a full rewrite.</li>')+'<li>The built-in method keeps your sentences. For a deeper rewrite, add your own details and opinions, or use Claude.</li>';
+    $("h-st").textContent="Done.";return}
+  hBusy=true;hCtl=new AbortController();const go=$("h-go");go.textContent="Stop";$("h-st").textContent="Claude is rewriting…";hRes.value="";
+  const tone={natural:"natural and clear, like a thoughtful person writing for a friend or colleague",casual:"casual and relaxed, conversational, with everyday words",pro:"professional but human: direct, warm, plain English-style clarity, no corporate filler",simple:"simple and short: plain words, short sentences, cut repetition"}[$("h-tone").value];
+  const lg=LANG[k].name,bad=LANG[k].phr.slice(0,25).join(", ");
+  const prompt=`Rewrite the text between the markers so it reads like a real person wrote it. Write in ${lg}${k==="ar"?" (clear, natural Modern Standard Arabic unless the original uses dialect; a casual tone may use light everyday wording)":""}.
+Rules:
+- Keep every fact, claim, name and number, and the overall meaning. Do not add new facts, anecdotes, quotes or personal experiences that are not in the original.
+- Tone: ${tone}.
+- Vary sentence length a lot: mix short sentences with longer ones.
+- Use plain, specific words. Avoid these stock phrases: ${bad}.
+- Do not start sentences with transitions like Moreover, Furthermore, Additionally, In conclusion (or their ${lg} equivalents).
+- Avoid habitual lists of three and "not only... but also".${k!=="ar"?"\n- Use contractions where they sound natural.":""}
+- Keep paragraph breaks roughly as in the original.
+Output only the rewritten text, with no preface or notes.
+<<<TEXT
+${raw.slice(0,12000)}
+TEXT>>>`;
+  try{
+    const r=await sample(prompt,{modelTier:"default",signal:hCtl.signal,cache:false,onText:({text})=>{hRes.value=text}});
+    hDone(r.text.trim(),before);$("h-st").textContent=r.truncated?"Done (the text was long, so the end may be cut).":"Done.";
+    $("h-log").innerHTML='<li class="hu">Rewritten by Claude. Read it through and fix anything that no longer sounds like you.</li>';
+  }catch(e){$("h-st").textContent=e&&e.name==="AbortError"||hCtl.signal.aborted?"Stopped.":e&&e.code==="rate_limited"?"Too many requests just now. Try again in a minute.":"Claude couldn't rewrite this time. Try the built-in method.";if(hRes.value)hDone(hRes.value,before)}
+  hBusy=false;go.textContent="Humanize";
+}
+$("h-go").addEventListener("click",runHumanize);
+$("hz").addEventListener("click",()=>{$("humanize").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});runHumanize()});
+$("h-use").addEventListener("click",()=>{undoText=$("txt").value;$("txt").value=hRes.value;$("smp").hidden=true;source="";render();$("h-undo").hidden=false;$("h-st").textContent="Moved into the checker above."});
+$("h-undo").addEventListener("click",()=>{if(undoText==null)return;$("txt").value=undoText;undoText=null;render();$("h-undo").hidden=true;$("h-st").textContent="Original text restored."});
+$("h-cp").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(hRes.value);$("h-st").textContent="Copied."}catch(e){hRes.select();$("h-st").textContent="Copy was blocked. The text is selected so you can copy it."}});
+render();
+
+/* offline app: cache everything once, then run without internet */
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")&&!/claude|anthropic/.test(location.hostname)){
+  navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{$("off").hidden=false}).catch(()=>{});
+}
+
+(async()=>{
+  sample=await window.claude?.use?.("sample");
+  if(!sample)return;
+  $("claude").hidden=false;
+  try{canImg=!!(await sample.limits())?.images}catch(e){canImg=false}
+  {const o=document.createElement("option");o.value="claude";o.textContent="Claude: full rewrite (sends text)";$("h-mode").append(o);$("h-mode").value="claude";$("h-tnote").textContent="Claude rewrites in the tone you pick. The built-in method works offline and keeps your wording.";}
+  if(canImg){$("ph-ai").hidden=false;$("ph-ocr").textContent="Read text from photo (uses Claude)"}
+  let busy=false;
+  $("ask").addEventListener("click",async()=>{
+    const t=$("txt").value.trim(),out=$("ai-out");
+    if(!t||busy){out.textContent=t?"":"Paste some text first.";return}
+    busy=true;$("ask").disabled=true;out.textContent="Reading…";
+    try{
+      const lg=LANG[curLang(t)].name;
+      const res=await sample.json(`You are an expert at judging whether text was written by an AI language model or by a person. The text is in ${lg}; judge it by the norms of ${lg} writing. Read the text between the markers and estimate the probability (0-100) that it is AI-generated. Be calibrated and acknowledge uncertainty; formal human writing can look machine-like. Reply as JSON only, with the verdict and reasons written in English: {"probability": number, "verdict": "short phrase", "reasons": ["up to 4 short, specific reasons quoting the text where useful"]}.\n<<<TEXT\n${t.slice(0,12000)}\nTEXT>>>`,{modelTier:"default"});
+      const pr=Math.max(0,Math.min(100,Math.round(+res.probability||0)));
+      out.innerHTML=`<div class="big">${pr}%</div><div class="verdict">${esc(res.verdict||"")}</div><ul>${(Array.isArray(res.reasons)?res.reasons:[]).slice(0,4).map(x=>`<li dir="auto">${esc(x)}</li>`).join("")}</ul>`;
+    }catch(e){out.textContent=e&&e.code==="rate_limited"?"Too many requests just now. Try again in a minute.":e&&e.code==="not_granted"?"Claude isn't available on this page.":"Claude couldn't answer this time."}
+    busy=false;$("ask").disabled=false;
+  });
+})();
+}
+</script>
+</body>
+</html>
